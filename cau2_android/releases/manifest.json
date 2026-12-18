@@ -1,0 +1,33 @@
+{
+  "application_id": "vn.iot26.indoor",
+  "version_name": "1.2",
+  "version_code": 4,
+  "min_sdk": 26,
+  "target_sdk": 35,
+  "apk": "IoT26_Indoor_1.2_debug.apk",
+  "latest_apk": "IoT26_Indoor_debug.apk",
+  "sha256": "b5d5fa4f6f6d2f71a4bfa0dbb1525e38eb95f23d92e0059b51dd00c80fe38ee4",
+  "gas_setup_zip": "GAS_Android_1.2_Setup.zip",
+  "gas_setup_sha256": "4484176b3a276a33897069548f25ddbbd6fb131842e4ad38e4f8e500470da698",
+  "model_id": "room_4x4_v1",
+  "position_method": "RSSI least squares + EMA",
+  "rssi_window_ms": [
+    5000,
+    10000
+  ],
+  "position_update_ms": 5000,
+  "position_alpha_per_5s": "adaptive",
+  "tests": {
+    "junit_tests": 19,
+    "gas_and_postgresql": "PASS",
+    "lint": "No issues found"
+  },
+  "physical_phone_tested": false,
+  "gas_deployed": false,
+  "room_map": "4 x 4 m or desk 3 x 1 m",
+  "upgrade": [
+    "Run supabase_mobile_ingest.sql",
+    "Update Cau2.gs, MobileReceiver.gs, cau2.html and deploy",
+    "Install 1.2 and calibrate"
+  ]
+}

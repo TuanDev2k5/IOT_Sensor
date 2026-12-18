@@ -1,0 +1,16 @@
+$NODE,id=2,type=2,seq=1322,value=3495,aux=3619,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=2*AB24
+$NODE,id=3,type=3,seq=4115,value=2249,aux=1812,ok=1,err=0,do=1,soil_pct=10000,period=1000,adv=200,filt=1,mask=2*2E79
+$NODE,id=1,type=1,seq=4115,value=109,aux=0,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=1*7645
+$NODE,id=2,type=2,seq=1323,value=3395,aux=3606,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=2*88F9
+$NODE,id=3,type=3,seq=4116,value=2249,aux=1812,ok=1,err=0,do=1,soil_pct=10000,period=1000,adv=200,filt=1,mask=2*5DAF
+$NODE,id=1,type=1,seq=4116,value=108,aux=0,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=1*6822
+$NODE,id=2,type=2,seq=1324,value=3290,aux=3613,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=2*FB9A
+$NODE,id=3,type=3,seq=4117,value=2249,aux=1812,ok=1,err=0,do=1,soil_pct=10000,period=1000,adv=200,filt=1,mask=2*8302
+$NODE,id=1,type=1,seq=4117,value=107,aux=0,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=1*B2D2
+$NODE,id=2,type=2,seq=1325,value=3195,aux=3606,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=2*3C8C
+$NODE,id=3,type=3,seq=4118,value=2249,aux=1812,ok=1,err=0,do=1,soil_pct=10000,period=1000,adv=200,filt=1,mask=2*2FAD
+$NODE,id=1,type=1,seq=4118,value=107,aux=0,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=1*2575
+$NODE,id=2,type=2,seq=1326,value=3095,aux=3613,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=2*6CF8
+$NODE,id=3,type=3,seq=4119,value=2249,aux=1812,ok=1,err=0,do=1,soil_pct=10000,period=1000,adv=200,filt=1,mask=2*F100
+$NODE,id=1,type=1,seq=4119,value=106,aux=0,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=1*9F59
+$NODE,id=2,type=2,seq=1327,value=3095,aux=3613,ok=1,err=0,do=0,soil_pct=-1,period=1000,adv=200,filt=1,mask=2*8205

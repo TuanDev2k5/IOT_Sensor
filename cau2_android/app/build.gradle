@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'vn.iot26.indoor'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'vn.iot26.indoor'
+        minSdk 26
+        targetSdk 35
+        versionCode 4
+        versionName '1.2'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    testOptions {
+        unitTests.all { systemProperty 'iot.fixtureDir', file("$buildDir/outputs/test-fixtures").absolutePath }
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

@@ -1,0 +1,128 @@
+{
+  "app_version": "1.1",
+  "method": "Fingerprint WKNN k=4 + EMA",
+  "rssi_window_ms": 5000,
+  "position_alpha_per_5s": 0.3,
+  "weight": "1 / squared Euclidean RSSI distance",
+  "preprocessing": "First 60 seconds, nonoverlapping 5-second medians, >=3 observations/node; exact duplicates (name,address,time,RSSI) removed.",
+  "limitations": "Historical stationary captures only. P1-P4 also supplied reference medians; P0 was already inspected during development. This is regression evidence, not an independent accuracy evaluation or a moving-phone test.",
+  "captures": {
+    "P1": {
+      "legacy_k3": {
+        "windows": 12,
+        "mean_step_m": 0.10407262659449404,
+        "max_step_m": 0.2692111168406814,
+        "mean_error_m": 0.23704927413553972
+      },
+      "k4_raw": {
+        "windows": 12,
+        "mean_step_m": 0.1064082444199631,
+        "max_step_m": 0.34357872310027016,
+        "mean_error_m": 0.10719008515457423
+      },
+      "k4_ema": {
+        "windows": 12,
+        "mean_step_m": 0.03224285377069947,
+        "max_step_m": 0.10307361692974705,
+        "mean_error_m": 0.16871941013216643
+      }
+    },
+    "P2": {
+      "legacy_k3": {
+        "windows": 12,
+        "mean_step_m": 0.14751783876648542,
+        "max_step_m": 0.24007709506724395,
+        "mean_error_m": 0.26317435196440414
+      },
+      "k4_raw": {
+        "windows": 12,
+        "mean_step_m": 0.17351733224741112,
+        "max_step_m": 0.2478141594439165,
+        "mean_error_m": 0.19345060120105537
+      },
+      "k4_ema": {
+        "windows": 12,
+        "mean_step_m": 0.04214405841476996,
+        "max_step_m": 0.0633860313734323,
+        "mean_error_m": 0.17765869557718655
+      }
+    },
+    "P3": {
+      "legacy_k3": {
+        "windows": 12,
+        "mean_step_m": 0.11936532178735257,
+        "max_step_m": 0.31428045416910383,
+        "mean_error_m": 0.23574741099262564
+      },
+      "k4_raw": {
+        "windows": 12,
+        "mean_step_m": 0.09055677032182866,
+        "max_step_m": 0.28056920009483555,
+        "mean_error_m": 0.08150153337662984
+      },
+      "k4_ema": {
+        "windows": 12,
+        "mean_step_m": 0.017009412334361283,
+        "max_step_m": 0.07501424562435671,
+        "mean_error_m": 0.07497571793343803
+      }
+    },
+    "P4": {
+      "legacy_k3": {
+        "windows": 12,
+        "mean_step_m": 0.05839797289282101,
+        "max_step_m": 0.09627105945618578,
+        "mean_error_m": 0.2698849197159613
+      },
+      "k4_raw": {
+        "windows": 12,
+        "mean_step_m": 0.08845632790033475,
+        "max_step_m": 0.17738382373884798,
+        "mean_error_m": 0.16126389522409276
+      },
+      "k4_ema": {
+        "windows": 12,
+        "mean_step_m": 0.022398532948177657,
+        "max_step_m": 0.05532980370187523,
+        "mean_error_m": 0.1395536468469429
+      }
+    },
+    "P0": {
+      "legacy_k3": {
+        "windows": 12,
+        "mean_step_m": 0.2856178447653566,
+        "max_step_m": 0.8129605400346389,
+        "mean_error_m": 0.426359656413263
+      },
+      "k4_raw": {
+        "windows": 12,
+        "mean_step_m": 0.2709611547524789,
+        "max_step_m": 0.555958737527781,
+        "mean_error_m": 0.3003315222060242
+      },
+      "k4_ema": {
+        "windows": 12,
+        "mean_step_m": 0.08156689816803962,
+        "max_step_m": 0.21244168533704305,
+        "mean_error_m": 0.2695279676084714
+      }
+    }
+  },
+  "screenshot_replay": {
+    "vectors_dbm": [
+      [
+        -59,
+        -64,
+        -66
+      ],
+      [
+        -56,
+        -63,
+        -63
+      ]
+    ],
+    "legacy_step_m": 0.6651431245402025,
+    "k4_raw_step_m": 0.18904961399424206,
+    "k4_ema_first_step_m": 0.05671488419852377
+  }
+}

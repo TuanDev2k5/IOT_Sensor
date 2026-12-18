@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">IoT26 Indoor</string>
+    <string name="scan_status">%1$s · Gói BLE: %2$d</string>
+    <string name="sensor_card">%1$s\n%2$s\n%3$s</string>
+    <string name="cloud_status">%1$s\nĐang chờ: %2$d · Bộ quét: %3$s</string>
+    <string name="power_label">Kit %1$d · 1 m · %2$.1f dBm</string>
+</resources>

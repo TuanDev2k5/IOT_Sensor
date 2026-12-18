@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đồ án IoT 2026 — Dashboard Phân Tích & Giám Sát EFR32xG21</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #121c2f;
+      --border: #1e2d4a;
+      --text: #e6edf7;
+      --muted: #8ea0c0;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .container { max-width: 1320px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.2px; }
+    .sub { font-size: 13px; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(52, 211, 153, 0.14); color: var(--emerald); border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .badge.warn { background: rgba(251, 191, 36, 0.14); color: var(--amber); border-color: rgba(251, 191, 36, 0.35); }
+    .btn {
+      background: #1a2944; color: var(--text); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .btn:hover { background: #233659; }
+    .btn.primary { background: #0284c7; border-color: #38bdf8; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .card-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin-bottom: 6px; }
+    .kpi-val { font-size: 26px; font-weight: 700; margin: 2px 0; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    canvas { width: 100%; height: 250px; display: block; margin-top: 8px; }
+    .filter-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
+    }
+    .filter-bar label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .filter-bar input, .filter-bar select {
+      background: #0d1628; border: 1px solid var(--border); color: var(--text);
+      padding: 5px 8px; border-radius: 6px; font-size: 12px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; }
+    .tag-ok { color: var(--emerald); font-weight: 600; }
+    .tag-err { color: var(--rose); font-weight: 600; }
+    .scroll-box { max-height: 280px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Đồ án IoT 2026 — Giám sát &amp; Phân tích Dữ liệu EFR32xG21</h1>
+        <div class="sub">BH1750 (I2C0) + MAX31855K Type-K (SPI USART2) • SQLite WAL + Cloud Sync + Analytics</div>
+      </div>
+      <div class="controls">
+        <span id="healthBadge" class="badge">SQLite: Đang kiểm tra...</span>
+        <span id="cloudBadge" class="badge warn">Cloud: Standby</span>
+        <label style="font-size:12px;color:var(--muted);cursor:pointer;">
+          <input type="checkbox" id="autoRefresh" checked /> Tự làm mới (2s)
+        </label>
+        <button class="btn primary" onclick="refreshAll()">Làm mới</button>
+        <button class="btn" onclick="exportCsv()">Xuất CSV</button>
+      </div>
+    </header>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="card-title">Cảm biến 1: BH1750 (I2C)</div>
+        <div class="kpi-val" id="kpiLux" style="color:var(--cyan)">--- lx</div>
+        <div class="kpi-sub" id="kpiLuxSub">Raw: --- lx | Trạng thái: ---</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Cảm biến 2: MAX31855K (SPI)</div>
+        <div class="kpi-val" id="kpiTemp" style="color:var(--amber)">--- °C</div>
+        <div class="kpi-sub" id="kpiAuxSub">Môi trường (CJ): --- °C</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Cấu hình MCU Hiện tại</div>
+        <div class="kpi-val" id="kpiCfg" style="color:var(--violet);font-size:20px;">---</div>
+        <div class="kpi-sub" id="kpiCfgSub">BLE ADV: --- | Bộ lọc: ---</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Chất lượng &amp; Độ tin cậy Dữ liệu</div>
+        <div class="kpi-val" id="kpiQuality" style="color:var(--emerald)">--- %</div>
+        <div class="kpi-sub" id="kpiQualitySub">Tổng: 0 | Lỗi/OOR: 0 | Trùng lặp: 0</div>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <label>Từ (UTC ISO): <input type="text" id="fromTs" placeholder="2026-11-29T00:00:00Z" size="22" /></label>
+      <label>Đến (UTC ISO): <input type="text" id="toTs" placeholder="2026-11-29T23:59:59Z" size="22" /></label>
+      <label>Số mẫu:
+        <select id="limitSel">
+          <option value="60">60 gần nhất</option>
+          <option value="150" selected>150 gần nhất</option>
+          <option value="500">500 gần nhất</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="validOnly" /> Chỉ lấy mẫu hợp lệ</label>
+      <button class="btn primary" onclick="refreshAll()">Lọc &amp; Phân tích</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Đồ thị BH1750: Cường độ Ánh sáng Lọc vs Raw &amp; MA(5)</div>
+        <canvas id="chartLux" width="600" height="250"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">Đồ thị MAX31855K: Nhiệt độ Đầu dò vs Môi trường (°C)</div>
+        <canvas id="chartTemp" width="600" height="250"></canvas>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Phân tích Thống kê (Analyze Data — Điểm cộng 1)</div>
+        <table>
+          <thead>
+            <tr><th>Chỉ tiêu</th><th>Min</th><th>Max</th><th>Mean</th><th>Median</th><th>StdDev</th><th>Xu hướng</th></tr>
+          </thead>
+          <tbody id="statsBody"></tbody>
+        </table>
+        <div style="margin-top:12px;" class="card-title">Phân bố Cường độ Ánh sáng BH1750 (Histogram)</div>
+        <canvas id="chartHist" width="600" height="170" style="height:170px;"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Lịch sử Cấu hình Hai chiều PC ↔ MCU ($CFG / $ACK)</div>
+        <div class="scroll-box">
+          <table>
+            <thead>
+              <tr><th>Thời gian (UTC)</th><th>T_mẫu</th><th>BLE ADV</th><th>Lọc</th><th>Mask</th><th>ACK</th></tr>
+            </thead>
+            <tbody id="cfgBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Bảng Bản ghi Dữ liệu Gần nhất (SQLite / Cloud Ready)</div>
+      <div class="scroll-box">
+        <table>
+          <thead>
+            <tr>
+              <th>Seq</th><th>Thời gian (UTC)</th><th>Lux</th><th>Raw (lx)</th>
+              <th>T_đầu dò (°C)</th><th>T_môi trường (°C)</th><th>T_mẫu/ADV</th><th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="rowsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FILTERS = ["Raw", "MovingAvg", "Median5", "EMA"];
+
+    function buildQueryParams() {
+      const p = new URLSearchParams();
+      const f = document.getElementById("fromTs").value.trim();
+      const t = document.getElementById("toTs").value.trim();
+      const lim = document.getElementById("limitSel").value;
+      const valid = document.getElementById("validOnly").checked;
+      if (f) p.set("from", f);
+      if (t) p.set("to", t);
+      if (valid) p.set("valid_only", "1");
+      p.set("limit", lim);
+      return p.toString();
+    }
+
+    function exportCsv() {
+      window.open("/api/v1/readings?format=csv&" + buildQueryParams(), "_blank");
+    }
+
+    function drawLineChart(canvasId, seriesList, unit) {
+      const c = document.getElementById(canvasId);
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 48, padR = 14, padT = 18, padB = 26;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+
+      let allVals = [];
+      seriesList.forEach(s => s.data.forEach(v => { if (v !== null && v !== undefined && !isNaN(v)) allVals.push(v); }));
+      if (allVals.length === 0) {
+        ctx.fillStyle = "#8ea0c0";
+        ctx.font = "13px Segoe UI";
+        ctx.fillText("Chưa có dữ liệu trong khoảng lọc...", padL + 20, h / 2);
+        return;
+      }
+
+      let minV = Math.min(...allVals);
+      let maxV = Math.max(...allVals);
+      if (Math.abs(maxV - minV) < 0.01) { minV -= 1; maxV += 1; }
+      const margin = (maxV - minV) * 0.1;
+      minV -= margin; maxV += margin;
+
+      ctx.strokeStyle = "#1e2d4a";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#8ea0c0";
+      ctx.font = "11px Segoe UI";
+      for (let g = 0; g <= 4; g++) {
+        const y = padT + (plotH * g) / 4;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        const val = maxV - ((maxV - minV) * g) / 4;
+        ctx.fillText(val.toFixed(1) + unit, 4, y + 4);
+      }
+
+      seriesList.forEach(s => {
+        if (s.data.length < 2) return;
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.width || 2;
+        ctx.setLineDash(s.dashed ? [5, 4] : []);
+        ctx.beginPath();
+        let started = false;
+        s.data.forEach((v, idx) => {
+          if (v === null || v === undefined || isNaN(v)) return;
+          const x = padL + (plotW * idx) / Math.max(1, s.data.length - 1);
+          const y = padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+
+      let lx = padL;
+      seriesList.forEach(s => {
+        ctx.fillStyle = s.color;
+        ctx.fillRect(lx, 5, 12, 4);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillText(s.label, lx + 16, 11);
+        lx += 135;
+      });
+    }
+
+    function drawHistogram(canvasId, bins) {
+      const c = document.getElementById(canvasId);
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+      if (!bins || bins.length === 0) return;
+
+      const padL = 24, padR = 12, padT = 18, padB = 26;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const maxC = Math.max(1, ...bins.map(b => b.count));
+      const bw = plotW / bins.length;
+
+      ctx.font = "11px Segoe UI";
+      bins.forEach((b, i) => {
+        const bh = (b.count / maxC) * plotH;
+        const x = padL + i * bw + 8;
+        const y = padT + plotH - bh;
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(x, y, bw - 16, bh);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillText(String(b.count), x + (bw - 16) / 2 - 6, y - 4);
+        ctx.fillStyle = "#8ea0c0";
+        ctx.fillText(b.bucket, x - 2, h - 8);
+      });
+    }
+
+    function fmtStatsRow(name, s, unit) {
+      if (!s || s.count === 0) {
+        return `<tr><td>${name}</td><td colspan="6" style="color:var(--muted)">Chưa có dữ liệu</td></tr>`;
+      }
+      const slopeStr = s.trend_slope > 0.05 ? `↑ +${s.trend_slope}` : (s.trend_slope < -0.05 ? `↓ ${s.trend_slope}` : `→ ${s.trend_slope}`);
+      return `<tr>
+        <td><b>${name}</b></td>
+        <td>${s.min}${unit}</td><td>${s.max}${unit}</td>
+        <td>${s.mean}${unit}</td><td>${s.median}${unit}</td>
+        <td>${s.stdev}</td><td>${slopeStr}</td>
+      </tr>`;
+    }
+
+    async function refreshAll() {
+      const qs = buildQueryParams();
+      const [healthRes, readRes, anaRes, cfgRes] = await Promise.all([
+        fetch("/api/v1/health").then(r => r.json()),
+        fetch("/api/v1/readings?" + qs).then(r => r.json()),
+        fetch("/api/v1/analytics?" + qs).then(r => r.json()),
+        fetch("/api/v1/config-log?limit=25").then(r => r.json()),
+      ]);
+
+      const hb = document.getElementById("healthBadge");
+      hb.textContent = `SQLite: ${healthRes.sqlite_integrity.toUpperCase()} (${healthRes.total_readings} bản ghi)`;
+      hb.className = "badge" + (healthRes.sqlite_integrity === "ok" ? "" : " warn");
+
+      const cb = document.getElementById("cloudBadge");
+      cb.textContent = `Cloud: ${healthRes.cloud_sync_mode} | Pending: ${healthRes.cloud_pending_rows}`;
+      cb.className = "badge" + (healthRes.cloud_pending_rows === 0 ? "" : " warn");
+
+      const S2_ERRS = { 0: "OK", 1: "OPEN TC", 2: "SHORT GND", 3: "SHORT VCC", 4: "SPI ERR", 5: "FRAME ERR", 6: "DISABLED", 7: "TIMEOUT", 8: "CHECKSUM" };
+      const latest = anaRes.latest_reading;
+      if (latest) {
+        document.getElementById("kpiLux").textContent = latest.s1_ok ? `${latest.lux} lx` : (latest.s1_status === 2 ? "SATURATED" : "I2C ERR");
+        document.getElementById("kpiLuxSub").textContent = `Raw: ${latest.lux_raw} lx | Trạng thái s1_st=${latest.s1_status}`;
+        if (latest.s2_mode === 2) {
+          document.getElementById("kpiTemp").textContent = latest.s2_ok
+            ? `${Number(latest.temp_c).toFixed(2)} °C`
+            : (S2_ERRS[latest.s2_err] || "SPI ERR");
+          document.getElementById("kpiAuxSub").textContent = (latest.s2_err !== 4 && latest.s2_err !== 5)
+            ? `MAX31855K (SPI) • Môi trường (CJ): ${Number(latest.amb_temp_c).toFixed(2)} °C`
+            : `MAX31855K (SPI) • Lỗi bus SPI (s2_err=${latest.s2_err})`;
+        } else if (latest.s2_mode === 3) {
+          document.getElementById("kpiTemp").textContent = latest.s2_ok ? `${Number(latest.temp_c).toFixed(2)} °C` : (S2_ERRS[latest.s2_err] || "ERR");
+          document.getElementById("kpiAuxSub").textContent = `MAX6675 (SPI) • Trạng thái: ${S2_ERRS[latest.s2_err] || "ERR"}`;
+        } else {
+          document.getElementById("kpiTemp").textContent = `${Number(latest.temp_c).toFixed(2)} °C`;
+          document.getElementById("kpiAuxSub").textContent = latest.s2_mode === 1
+            ? `DHT22 (1-Wire) • Độ ẩm: ${(latest.s2_aux / 100).toFixed(2)} %RH`
+            : `IADC0 + EMU • AVDD: ${latest.s2_aux} mV`;
+        }
+        document.getElementById("kpiCfg").textContent = `T_mẫu: ${latest.sample_period_ms} ms`;
+        document.getElementById("kpiCfgSub").textContent = `BLE ADV: ${latest.adv_period_ms} ms | Lọc: ${FILTERS[latest.filter_mode] || "Raw"}`;
+      }
+
+      document.getElementById("kpiQuality").textContent = `${anaRes.valid_rate_pct} %`;
+      document.getElementById("kpiQualitySub").textContent =
+        `Cửa sổ: ${anaRes.window_count} | Bất thường: ${anaRes.anomaly_count} | Trùng ID: ${anaRes.duplicate_events_seen}`;
+
+      const rows = readRes.readings || [];
+      const luxFiltered = rows.map(r => r.s1_ok ? r.lux : null);
+      const luxRaw = rows.map(r => r.s1_ok ? r.lux_raw : null);
+      const ma5 = anaRes.ma5_lux_series || [];
+      const alignedMa5 = rows.length > ma5.length ? Array(rows.length - ma5.length).fill(null).concat(ma5) : ma5.slice(-rows.length);
+
+      drawLineChart("chartLux", [
+        { label: "Raw (lx)", data: luxRaw, color: "#64748b", width: 1.5, dashed: true },
+        { label: "Filtered (lx)", data: luxFiltered, color: "#38bdf8", width: 2.2 },
+        { label: "MA(5)", data: alignedMa5, color: "#fbbf24", width: 1.8 }
+      ], "lx");
+
+      drawLineChart("chartTemp", [
+        { label: "Đầu dò Type-K (°C)", data: rows.map(r => r.s2_ok ? r.temp_c : null), color: "#f59e0b", width: 2.2 },
+        { label: "Môi trường CJ (°C)", data: rows.map(r => (r.s2_mode === 2 && r.s2_err !== 4 && r.s2_err !== 5) ? r.amb_temp_c : null), color: "#34d399", width: 1.8 }
+      ], "°C");
+
+      document.getElementById("statsBody").innerHTML =
+        fmtStatsRow("BH1750 (Lọc)", anaRes.lux, "lx") +
+        fmtStatsRow("BH1750 (Raw)", anaRes.lux_raw, "lx") +
+        fmtStatsRow("T Đầu dò (S2)", anaRes.temperature_c, "°C") +
+        fmtStatsRow("T Môi trường (CJ)", anaRes.ambient_temp_c, "°C") +
+        fmtStatsRow("Jitter chu kỳ", anaRes.sampling_jitter_ms, "ms");
+
+      drawHistogram("chartHist", anaRes.histogram_lux);
+
+      document.getElementById("cfgBody").innerHTML = (cfgRes.history || []).map(c =>
+        `<tr>
+          <td>${c.changed_at.replace("T", " ").replace("Z", "")}</td>
+          <td>${c.sample_period_ms}ms</td>
+          <td>${c.adv_period_ms}ms</td>
+          <td>${FILTERS[c.filter_mode] || c.filter_mode}</td>
+          <td>0x${c.sensor_mask.toString(16)}</td>
+          <td class="${c.ack_ok ? "tag-ok" : "tag-err"}">${c.ack_ok ? "ACK OK" : "TIMEOUT"}</td>
+        </tr>`
+      ).join("");
+
+      document.getElementById("rowsBody").innerHTML = rows.slice().reverse().slice(0, 60).map(r => {
+        const auxTxt = r.s2_mode === 2
+          ? `${Number(r.amb_temp_c).toFixed(2)}°C`
+          : (r.s2_mode === 1 ? `${(r.s2_aux / 100).toFixed(1)}%` : `${r.s2_aux}mV`);
+        const tempTxt = r.s2_ok ? Number(r.temp_c).toFixed(2) : (S2_ERRS[r.s2_err] || "ERR");
+        return `<tr>
+          <td>#${r.seq}</td>
+          <td>${r.recorded_at.replace("T", " ").replace("Z", "")}</td>
+          <td>${r.lux}</td>
+          <td>${r.lux_raw}</td>
+          <td>${tempTxt}</td>
+          <td>${auxTxt}</td>
+          <td>${r.sample_period_ms}/${r.adv_period_ms}ms</td>
+          <td class="${r.is_anomaly ? "tag-err" : "tag-ok"}">${r.is_anomaly ? r.anomaly_reason : "Hợp lệ"}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    refreshAll();
+    setInterval(() => {
+      if (document.getElementById("autoRefresh").checked) {
+        refreshAll().catch(() => {});
+      }
+    }, 2000);
+  </script>
+</body>
+</html>

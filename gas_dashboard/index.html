@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT 2026 Cloud Dashboard — EFR32MG21 (BH1750 + MAX31855K)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #121c2f;
+      --surface-2: #0f172a;
+      --border: #1e2d4a;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-block-size: 100dvh;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-inline-size: 1320px;
+      margin-inline: auto;
+      padding: clamp(12px, 2vw, 22px);
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding-block-end: 14px;
+      margin-block-end: 16px;
+      border-block-end: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.05rem, 0.9rem + 0.8vw, 1.45rem);
+      font-weight: 700;
+    }
+
+    .sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-block-start: 2px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .badge.online { background: rgba(52, 211, 153, 0.14); color: var(--emerald); border-color: rgba(52, 211, 153, 0.35); }
+    .badge.delay  { background: rgba(251, 191, 36, 0.14); color: var(--amber); border-color: rgba(251, 191, 36, 0.35); }
+    .badge.offline { background: rgba(251, 113, 133, 0.14); color: var(--rose); border-color: rgba(251, 113, 133, 0.35); }
+    .badge.neutral { background: rgba(147, 164, 195, 0.14); color: var(--muted); border-color: rgba(147, 164, 195, 0.3); }
+
+    .dot {
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .btn, select, input {
+      background: #17243d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 0.84rem;
+    }
+
+    .btn {
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+    .btn:hover { background: #223557; }
+    .btn.primary { background: #0284c7; border-color: #38bdf8; }
+    .btn.primary:hover { background: #0369a1; }
+    .btn.chip { padding: 5px 10px; font-size: 0.78rem; }
+    .btn.chip.active { background: #0284c7; border-color: #38bdf8; }
+
+    .banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-block-end: 14px;
+      font-size: 0.85rem;
+      border: 1px solid transparent;
+    }
+    .banner.show { display: block; }
+    .banner.warn { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.4); color: #fde68a; }
+    .banner.danger { background: rgba(251, 113, 133, 0.14); border-color: rgba(251, 113, 133, 0.45); color: #fecdd3; }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-block-end: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+      gap: 16px;
+      margin-block-end: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .card-title {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.55px;
+      color: var(--muted);
+      margin-block-end: 6px;
+    }
+
+    .kpi-val {
+      font-size: clamp(1.35rem, 1.15rem + 0.9vw, 1.8rem);
+      font-weight: 700;
+      margin-block: 2px;
+    }
+
+    .kpi-sub {
+      font-size: 0.79rem;
+      color: var(--muted);
+    }
+
+    .chart-box {
+      position: relative;
+      block-size: 260px;
+      inline-size: 100%;
+    }
+
+    .filter-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-block-end: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .filter-row label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-block-end: 16px;
+    }
+
+    .mini-stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+    }
+    .mini-stat b { color: var(--cyan); }
+
+    /* Responsive Accessible Table (Container Queries + Sticky Headers) */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(460px, 65dvh);
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+    }
+    .table-wrapper:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.82rem;
+    }
+
+    caption {
+      text-align: left;
+      padding: 10px 12px 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-block-end: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #162238;
+      color: var(--muted);
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    tbody th {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .tag-ok { color: var(--emerald); font-weight: 700; }
+    .tag-err { color: var(--rose); font-weight: 700; }
+    .tag-warn { color: var(--amber); font-weight: 700; }
+
+    @container (width < 680px) {
+      .table-wrapper { max-block-size: none; border: none; background: transparent; }
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tr {
+        margin-block-end: 10px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface-2);
+        padding: 6px 10px;
+      }
+      tbody th {
+        border-block-end: 1px solid var(--border);
+        color: var(--cyan);
+        font-size: 0.84rem;
+      }
+      td {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        white-space: normal;
+        padding: 5px 2px;
+      }
+      td:last-child { border-block-end: none; }
+      td::before {
+        color: var(--muted);
+        font-weight: 600;
+        flex-shrink: 0;
+      }
+      td:nth-child(2)::before { content: "Thiết bị: "; }
+      td:nth-child(3)::before { content: "#Seq: "; }
+      td:nth-child(4)::before { content: "Lux (Lọc / Raw): "; }
+      td:nth-child(5)::before { content: "Đầu dò (°C): "; }
+      td:nth-child(6)::before { content: "Môi trường (°C): "; }
+      td:nth-child(7)::before { content: "Trạng thái S1/S2: "; }
+      td:nth-child(8)::before { content: "Ghi chú: "; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Đồ án IoT 2026 — Cloud Web Dashboard</h1>
+        <a href="<?= ScriptApp.getService().getUrl() ?>?view=cau2" target="_top" style="color:var(--cyan)">Mở Câu 2 — ba cảm biến và vị trí</a>
+        <div class="sub">EFR32MG21 • BH1750 (I²C0) + MAX31855K Type-K (SPI USART2) • SQLite Local → Supabase PostgreSQL → Google Apps Script</div>
+      </div>
+      <div class="controls">
+        <span id="statusBadge" class="badge neutral">
+          <span class="dot"></span>
+          <span id="statusText">Đang tải...</span>
+        </span>
+        <select id="autoRefreshSelect" aria-label="Chu kỳ tự động làm mới">
+          <option value="3000">Auto: 3s</option>
+          <option value="5000" selected>Auto: 5s</option>
+          <option value="10000">Auto: 10s</option>
+          <option value="0">Auto: Tắt</option>
+        </select>
+        <button id="refreshBtn" class="btn primary" type="button">Làm mới</button>
+        <button id="csvBtn" class="btn" type="button">Xuất CSV</button>
+      </div>
+    </header>
+
+    <div id="setupBanner" class="banner warn"></div>
+    <div id="alertBanner" class="banner danger"></div>
+
+    <section class="grid-4" aria-label="Chỉ số cảm biến mới nhất">
+      <div class="card">
+        <div class="card-title">Cường độ ánh sáng — BH1750 (I²C)</div>
+        <div class="kpi-val" id="kpiLux">-- lx</div>
+        <div class="kpi-sub" id="kpiLuxSub">Raw: -- lx • Trạng thái: --</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Nhiệt độ đầu dò — MAX31855K (SPI)</div>
+        <div class="kpi-val" id="kpiTemp">-- °C</div>
+        <div class="kpi-sub" id="kpiTempSub">Trạng thái phần cứng: --</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Môi trường bo mạch (Cold-Junction)</div>
+        <div class="kpi-val" id="kpiAmb">-- °C</div>
+        <div class="kpi-sub" id="kpiAmbSub">Độ chênh ΔT (Đầu dò − Môi trường): --</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Hệ thống &amp; Đồng bộ Cloud</div>
+        <div class="kpi-val" id="kpiSeq">#--</div>
+        <div class="kpi-sub" id="kpiSysSub">T_smp: -- • ADV: -- • Lọc: --</div>
+      </div>
+    </section>
+
+    <section class="grid-2" aria-label="Biểu đồ chuỗi thời gian">
+      <div class="card">
+        <div class="card-title">Đồ thị Cường độ ánh sáng BH1750 (Lux)</div>
+        <div id="luxChartFallback" class="kpi-sub" style="display:none">Không tải được Chart.js CDN — dữ liệu bảng bên dưới vẫn hoạt động bình thường.</div>
+        <div class="chart-box"><canvas id="luxChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Đồ thị Nhiệt độ MAX31855K — Đầu dò vs Môi trường (°C)</div>
+        <div id="tempChartFallback" class="kpi-sub" style="display:none">Không tải được Chart.js CDN — dữ liệu bảng bên dưới vẫn hoạt động bình thường.</div>
+        <div class="chart-box"><canvas id="tempChart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="filter-panel" aria-label="Bộ lọc lịch sử và ngưỡng cảnh báo">
+      <div class="filter-row">
+        <label>Thiết bị:
+          <select id="deviceSelect">
+            <option value="ALL">Tất cả thiết bị</option>
+          </select>
+        </label>
+        <div class="controls" id="presetGroup">
+          <button type="button" class="btn chip" data-mins="15">15 phút</button>
+          <button type="button" class="btn chip active" data-mins="60">1 giờ</button>
+          <button type="button" class="btn chip" data-mins="1440">24 giờ</button>
+          <button type="button" class="btn chip" data-mins="10080">7 ngày</button>
+          <button type="button" class="btn chip" data-mins="0">Tất cả</button>
+        </div>
+        <label>Số dòng:
+          <select id="limitSelect">
+            <option value="100">100</option>
+            <option value="200" selected>200</option>
+            <option value="500">500</option>
+            <option value="1000">1000</option>
+          </select>
+        </label>
+      </div>
+      <div class="filter-row">
+        <label>Từ: <input type="datetime-local" id="fromInput" /></label>
+        <label>Đến: <input type="datetime-local" id="toInput" /></label>
+        <label><input type="checkbox" id="anomalyOnly" /> Chỉ xem mẫu bất thường</label>
+        <button id="queryBtn" class="btn primary" type="button">Truy vấn lịch sử</button>
+        <span style="flex:1"></span>
+        <label>Cảnh báo Nhiệt ≥ (°C): <input type="number" id="warnTempInput" step="0.5" style="inline-size:78px" value="50" /></label>
+        <label>Cảnh báo Sáng ≤ (lx): <input type="number" id="warnLuxInput" step="1" style="inline-size:72px" value="5" /></label>
+      </div>
+    </section>
+
+    <section class="summary-strip" aria-label="Thống kê và kiểm tra nhất quán dữ liệu">
+      <div class="mini-stat" id="statLuxBox">Ánh sáng (Lux): <b>--</b></div>
+      <div class="mini-stat" id="statTempBox">Nhiệt độ đầu dò (°C): <b>--</b></div>
+      <div class="mini-stat" id="statRateBox">Độ ổn định S1 / S2: <b>--</b></div>
+      <div class="mini-stat" id="statConsBox">Nhất quán DB: <b>--</b></div>
+    </section>
+
+    <section class="card">
+      <div class="card-title" id="history-table-title">Dữ liệu lịch sử trên Cloud PostgreSQL (Supabase)</div>
+      <div tabindex="0" role="region" aria-labelledby="history-table-title" class="table-wrapper">
+        <table>
+          <caption id="tableCaption">Chưa truy vấn dữ liệu.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Thời gian</th>
+              <th scope="col">Thiết bị</th>
+              <th scope="col">#Seq</th>
+              <th scope="col">Lux (Lọc / Raw)</th>
+              <th scope="col">Đầu dò (°C)</th>
+              <th scope="col">Môi trường (°C)</th>
+              <th scope="col">Trạng thái S1/S2</th>
+              <th scope="col">Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function() {
+      var FILTER_NAMES = ['RAW', 'AVG5', 'MED5', 'EMA'];
+      var S2_ERR_NAMES = {
+        0: 'OK',
+        1: 'OPEN TC',
+        2: 'SHORT GND',
+        3: 'SHORT VCC',
+        4: 'SPI NO RESP',
+        5: 'FRAME ERR',
+        6: 'DISABLED',
+        7: 'TIMEOUT',
+        8: 'CHECKSUM'
+      };
+
+      var state = {
+        presetMins: 60,
+        refreshTimer: null,
+        luxChart: null,
+        tempChart: null,
+        isLoading: false
+      };
+
+      function byId(id) { return document.getElementById(id); }
+
+      function escapeHtml(str) {
+        return String(str === null || str === undefined ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function toLocalInputValue(dateObj) {
+        var pad = function(n) { return n < 10 ? '0' + n : String(n); };
+        return dateObj.getFullYear() + '-' + pad(dateObj.getMonth() + 1) + '-' + pad(dateObj.getDate()) +
+               'T' + pad(dateObj.getHours()) + ':' + pad(dateObj.getMinutes());
+      }
+
+      function formatTimeVi(isoStr) {
+        if (!isoStr) return '--';
+        var d = new Date(isoStr);
+        if (isNaN(d.getTime())) return escapeHtml(isoStr);
+        return d.toLocaleString('vi-VN', { hour12: false });
+      }
+
+      function formatShortTime(isoStr) {
+        var d = new Date(isoStr);
+        if (isNaN(d.getTime())) return '--';
+        return d.toLocaleTimeString('vi-VN', { hour12: false });
+      }
+
+      function applyPreset(mins) {
+        state.presetMins = mins;
+        var buttons = document.querySelectorAll('#presetGroup .chip');
+        buttons.forEach(function(btn) {
+          btn.classList.toggle('active', Number(btn.getAttribute('data-mins')) === mins);
+        });
+
+        if (mins <= 0) {
+          byId('fromInput').value = '';
+          byId('toInput').value = '';
+        } else {
+          var now = new Date();
+          var from = new Date(now.getTime() - mins * 60000);
+          byId('fromInput').value = toLocalInputValue(from);
+          byId('toInput').value = '';
+        }
+      }
+
+      function buildQueryParams() {
+        var fromRaw = byId('fromInput').value;
+        var toRaw = byId('toInput').value;
+
+        var fromIso = '';
+        if (state.presetMins > 0 && !toRaw) {
+          fromIso = new Date(Date.now() - state.presetMins * 60000).toISOString();
+        } else if (fromRaw) {
+          var fd = new Date(fromRaw);
+          if (!isNaN(fd.getTime())) fromIso = fd.toISOString();
+        }
+
+        var toIso = '';
+        if (toRaw) {
+          var td = new Date(toRaw);
+          if (!isNaN(td.getTime())) toIso = td.toISOString();
+        }
+
+        return {
+          device_id: byId('deviceSelect').value || 'ALL',
+          from_iso: fromIso,
+          to_iso: toIso,
+          anomaly_only: byId('anomalyOnly').checked,
+          limit: Number(byId('limitSelect').value || 200)
+        };
+      }
+
+      function updateStatusBadge(devStatus) {
+        var badge = byId('statusBadge');
+        var text = byId('statusText');
+        badge.className = 'badge ';
+        if (!devStatus || devStatus.state === 'NO_DATA') {
+          badge.className += 'neutral';
+          text.textContent = 'Chưa có dữ liệu trên Cloud';
+          return;
+        }
+        var age = (devStatus.age_sec !== null && devStatus.age_sec !== undefined)
+          ? (' (' + devStatus.age_sec + 's trước)')
+          : '';
+        if (devStatus.state === 'ONLINE') {
+          badge.className += 'online';
+          text.textContent = 'ONLINE' + age;
+        } else if (devStatus.state === 'DELAY') {
+          badge.className += 'delay';
+          text.textContent = 'CHẬM / DELAY' + age;
+        } else {
+          badge.className += 'offline';
+          text.textContent = 'OFFLINE' + age;
+        }
+      }
+
+      function updateDevicesDropdown(devices) {
+        var sel = byId('deviceSelect');
+        var current = sel.value || 'ALL';
+        var html = '<option value="ALL">Tất cả thiết bị</option>';
+        for (var i = 0; i < devices.length; i++) {
+          var d = escapeHtml(devices[i]);
+          html += '<option value="' + d + '">' + d + '</option>';
+        }
+        sel.innerHTML = html;
+        if (current === 'ALL' || devices.indexOf(current) !== -1) {
+          sel.value = current;
+        }
+      }
+
+      function updateKpisAndAlerts(latest) {
+        var alertBanner = byId('alertBanner');
+        var alerts = [];
+        var warnTemp = parseFloat(byId('warnTempInput').value);
+        var warnLux = parseFloat(byId('warnLuxInput').value);
+
+        if (!latest) {
+          byId('kpiLux').textContent = '-- lx';
+          byId('kpiLuxSub').textContent = 'Raw: -- lx • Chưa có bản ghi';
+          byId('kpiTemp').textContent = '-- °C';
+          byId('kpiTempSub').textContent = 'Trạng thái phần cứng: --';
+          byId('kpiAmb').textContent = '-- °C';
+          byId('kpiAmbSub').textContent = 'ΔT: --';
+          byId('kpiSeq').textContent = '#--';
+          byId('kpiSysSub').textContent = 'Cập nhật cuối: --';
+          alertBanner.className = 'banner danger';
+          return;
+        }
+
+        var s1StatusText = Number(latest.s1_status) === 2 ? 'BÃO HÒA' : (Number(latest.s1_ok) === 1 ? 'OK' : 'LỖI I²C');
+        byId('kpiLux').textContent = (Number(latest.s1_ok) === 1 ? latest.lux : '--') + ' lx';
+        byId('kpiLuxSub').textContent = 'Raw: ' + latest.lux_raw + ' lx • ' + s1StatusText;
+
+        var s2Err = Number(latest.s2_err || 0);
+        var s2ErrName = S2_ERR_NAMES[s2Err] || ('ERR ' + s2Err);
+        var tempVal = Number(latest.temp_c);
+        var ambVal = Number(latest.amb_temp_c);
+
+        byId('kpiTemp').textContent = (Number(latest.s2_ok) === 1 && isFinite(tempVal))
+          ? tempVal.toFixed(2) + ' °C'
+          : s2ErrName;
+        byId('kpiTempSub').textContent = 'Phần cứng MAX31855K: ' + (Number(latest.s2_ok) === 1 ? 'OK' : s2ErrName);
+
+        var ambOk = (s2Err !== 4 && s2Err !== 5 && isFinite(ambVal));
+        byId('kpiAmb').textContent = ambOk ? ambVal.toFixed(2) + ' °C' : '-- °C';
+        byId('kpiAmbSub').textContent = (ambOk && Number(latest.s2_ok) === 1)
+          ? ('Độ chênh ΔT: ' + ((tempVal - ambVal >= 0 ? '+' : '') + (tempVal - ambVal).toFixed(2)) + ' °C')
+          : 'Độ chênh ΔT: --';
+
+        var filt = FILTER_NAMES[Number(latest.filter_mode)] || String(latest.filter_mode);
+        byId('kpiSeq').textContent = '#' + latest.seq;
+        byId('kpiSysSub').textContent = 'T_smp: ' + latest.sample_period_ms + 'ms • ADV: ' +
+          latest.adv_period_ms + 'ms • ' + filt + ' • ' + formatShortTime(latest.recorded_at);
+
+        if (Number(latest.s1_ok) !== 1) alerts.push('BH1750: ' + s1StatusText);
+        if (Number(latest.s2_ok) !== 1) alerts.push('MAX31855K: ' + s2ErrName);
+        if (Number(latest.s2_ok) === 1 && isFinite(warnTemp) && tempVal >= warnTemp) {
+          alerts.push('Cảnh báo nhiệt độ đầu dò cao (' + tempVal.toFixed(2) + ' °C ≥ ' + warnTemp + ' °C)');
+        }
+        if (Number(latest.s1_ok) === 1 && isFinite(warnLux) && Number(latest.lux) <= warnLux) {
+          alerts.push('Cảnh báo ánh sáng yếu (' + latest.lux + ' lx ≤ ' + warnLux + ' lx)');
+        }
+
+        if (alerts.length > 0) {
+          alertBanner.textContent = '⚠️ CẢNH BÁO HIỆN TẠI: ' + alerts.join(' | ');
+          alertBanner.className = 'banner danger show';
+        } else {
+          alertBanner.className = 'banner danger';
+        }
+      }
+
+      function updateSummary(stats, cons) {
+        var fmt = function(v, suffix) { return (v === null || v === undefined) ? '--' : (v + suffix); };
+        byId('statLuxBox').innerHTML = 'Ánh sáng (lx) — Min/Mean/Max/Med: <b>' +
+          fmt(stats.lux.min, '') + ' / ' + fmt(stats.lux.mean, '') + ' / ' +
+          fmt(stats.lux.max, '') + ' / ' + fmt(stats.lux.median, '') + '</b>';
+
+        byId('statTempBox').innerHTML = 'Nhiệt đầu dò (°C) — Min/Mean/Max/Med: <b>' +
+          fmt(stats.temp_c.min, '') + ' / ' + fmt(stats.temp_c.mean, '') + ' / ' +
+          fmt(stats.temp_c.max, '') + ' / ' + fmt(stats.temp_c.median, '') + '</b>';
+
+        byId('statRateBox').innerHTML = 'Mẫu: <b>' + stats.count + '</b> (Bất thường: <b>' +
+          stats.anomaly_count + '</b>) • S1 OK: <b>' + cons.s1_ok_rate + '%</b> • S2 OK: <b>' + cons.s2_ok_rate + '%</b>';
+
+        byId('statConsBox').innerHTML = 'Nhất quán DB — Trùng ID: <b>' + cons.duplicate_event_ids +
+          '</b> • Sai dải: <b>' + cons.invalid_range_rows + '</b> • Gap Seq: <b>' + cons.seq_gaps + '</b>';
+      }
+
+      function renderCharts(rows) {
+        if (typeof Chart === 'undefined') {
+          byId('luxChartFallback').style.display = 'block';
+          byId('tempChartFallback').style.display = 'block';
+          return;
+        }
+        byId('luxChartFallback').style.display = 'none';
+        byId('tempChartFallback').style.display = 'none';
+
+        var chrono = rows.slice().reverse();
+        var labels = chrono.map(function(r) { return formatShortTime(r.recorded_at); });
+        var luxFilt = chrono.map(function(r) { return Number(r.s1_ok) === 1 ? Number(r.lux) : null; });
+        var luxRaw = chrono.map(function(r) { return Number(r.s1_ok) === 1 ? Number(r.lux_raw) : null; });
+        var tempProbe = chrono.map(function(r) { return Number(r.s2_ok) === 1 ? Number(r.temp_c) : null; });
+        var tempAmb = chrono.map(function(r) {
+          var err = Number(r.s2_err || 0);
+          return (err !== 4 && err !== 5) ? Number(r.amb_temp_c) : null;
+        });
+
+        var baseOpts = {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', boxWidth: 14 } }
+          },
+          scales: {
+            x: { ticks: { color: '#93a4c3', maxTicksLimit: 8 }, grid: { color: 'rgba(148,163,184,0.12)' } },
+            y: { ticks: { color: '#93a4c3' }, grid: { color: 'rgba(148,163,184,0.12)' } }
+          }
+        };
+
+        if (!state.luxChart) {
+          state.luxChart = new Chart(byId('luxChart'), {
+            type: 'line',
+            data: {
+              labels: labels,
+              datasets: [
+                { label: 'BH1750 Lọc (lx)', data: luxFilt, borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.14)', fill: true, tension: 0.25, pointRadius: 1.5 },
+                { label: 'BH1750 Raw (lx)', data: luxRaw, borderColor: '#a78bfa', borderDash: [4, 4], tension: 0.2, pointRadius: 0 }
+              ]
+            },
+            options: baseOpts
+          });
+        } else {
+          state.luxChart.data.labels = labels;
+          state.luxChart.data.datasets[0].data = luxFilt;
+          state.luxChart.data.datasets[1].data = luxRaw;
+          state.luxChart.update('none');
+        }
+
+        if (!state.tempChart) {
+          state.tempChart = new Chart(byId('tempChart'), {
+            type: 'line',
+            data: {
+              labels: labels,
+              datasets: [
+                { label: 'Đầu dò Type-K (°C)', data: tempProbe, borderColor: '#fb7185', backgroundColor: 'rgba(251,113,133,0.12)', fill: true, tension: 0.25, pointRadius: 1.5 },
+                { label: 'Môi trường CJ (°C)', data: tempAmb, borderColor: '#34d399', tension: 0.25, pointRadius: 1 }
+              ]
+            },
+            options: baseOpts
+          });
+        } else {
+          state.tempChart.data.labels = labels;
+          state.tempChart.data.datasets[0].data = tempProbe;
+          state.tempChart.data.datasets[1].data = tempAmb;
+          state.tempChart.update('none');
+        }
+      }
+
+      function renderTable(rows) {
+        var tbody = byId('historyBody');
+        byId('tableCaption').textContent = 'Hiển thị ' + rows.length + ' bản ghi (mới nhất ở trên).';
+
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#93a4c3">Không có bản ghi nào trong khoảng lọc này.</td></tr>';
+          return;
+        }
+
+        var html = '';
+        var displayCount = Math.min(rows.length, 200);
+        for (var i = 0; i < displayCount; i++) {
+          var r = rows[i];
+          var s1Tag = Number(r.s1_ok) === 1
+            ? '<span class="tag-ok">S1:OK</span>'
+            : '<span class="tag-err">S1:ERR</span>';
+          var errCode = Number(r.s2_err || 0);
+          var s2Tag = Number(r.s2_ok) === 1
+            ? '<span class="tag-ok">S2:OK</span>'
+            : '<span class="tag-err">' + escapeHtml(S2_ERR_NAMES[errCode] || 'ERR') + '</span>';
+          var note = Number(r.is_anomaly) === 1
+            ? '<span class="tag-warn">' + escapeHtml(r.anomaly_reason || 'anomaly') + '</span>'
+            : '<span style="color:#93a4c3">Bình thường</span>';
+
+          html += '<tr>' +
+            '<th scope="row">' + escapeHtml(formatTimeVi(r.recorded_at)) + '</th>' +
+            '<td>' + escapeHtml(r.device_id) + '</td>' +
+            '<td>#' + escapeHtml(r.seq) + '</td>' +
+            '<td>' + escapeHtml(r.lux) + ' / ' + escapeHtml(r.lux_raw) + ' lx</td>' +
+            '<td>' + Number(r.temp_c).toFixed(2) + ' °C</td>' +
+            '<td>' + Number(r.amb_temp_c).toFixed(2) + ' °C</td>' +
+            '<td>' + s1Tag + ' · ' + s2Tag + '</td>' +
+            '<td>' + note + '</td>' +
+          '</tr>';
+        }
+        tbody.innerHTML = html;
+      }
+
+      function loadDashboard() {
+        if (state.isLoading) return;
+        state.isLoading = true;
+        var btn = byId('refreshBtn');
+        btn.textContent = 'Đang tải...';
+
+        var params = buildQueryParams();
+
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          state.isLoading = false;
+          btn.textContent = 'Làm mới';
+          byId('setupBanner').textContent = 'Giao diện này chạy trên Google Apps Script Web App (google.script.run).';
+          byId('setupBanner').className = 'banner warn show';
+          return;
+        }
+
+        google.script.run
+          .withSuccessHandler(function(res) {
+            state.isLoading = false;
+            btn.textContent = 'Làm mới';
+
+            var setupBanner = byId('setupBanner');
+            if (!res || !res.ok) {
+              setupBanner.textContent = '⚠️ ' + (res && res.error ? res.error : 'Không lấy được dữ liệu từ Supabase.');
+              setupBanner.className = 'banner warn show';
+              updateStatusBadge(res ? res.device_status : null);
+              return;
+            }
+            setupBanner.className = 'banner warn';
+
+            updateDevicesDropdown(res.devices || []);
+            updateStatusBadge(res.device_status);
+            updateKpisAndAlerts(res.latest);
+            updateSummary(res.stats, res.consistency);
+            renderCharts(res.rows || []);
+            renderTable(res.rows || []);
+          })
+          .withFailureHandler(function(err) {
+            state.isLoading = false;
+            btn.textContent = 'Làm mới';
+            byId('setupBanner').textContent = '⚠️ Lỗi gọi GAS backend: ' + (err && err.message ? err.message : String(err));
+            byId('setupBanner').className = 'banner warn show';
+          })
+          .getDashboardData(params);
+      }
+
+      function scheduleAutoRefresh() {
+        if (state.refreshTimer) {
+          clearInterval(state.refreshTimer);
+          state.refreshTimer = null;
+        }
+        var ms = Number(byId('autoRefreshSelect').value || 0);
+        if (ms > 0) {
+          state.refreshTimer = setInterval(loadDashboard, ms);
+        }
+      }
+
+      function handleExportCsv() {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+        var btn = byId('csvBtn');
+        btn.textContent = 'Đang xuất...';
+        google.script.run
+          .withSuccessHandler(function(res) {
+            btn.textContent = 'Xuất CSV';
+            if (!res || !res.ok) {
+              alert('Lỗi xuất CSV: ' + (res && res.error ? res.error : 'Không rõ'));
+              return;
+            }
+            var blob = new Blob([res.csv], { type: 'text/csv;charset=utf-8;' });
+            var link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = res.filename || 'iot_2026_export.csv';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(link.href);
+          })
+          .withFailureHandler(function(err) {
+            btn.textContent = 'Xuất CSV';
+            alert('Lỗi xuất CSV: ' + (err && err.message ? err.message : String(err)));
+          })
+          .exportCsvData(buildQueryParams());
+      }
+
+      function initThresholdStorage() {
+        try {
+          var savedT = localStorage.getItem('iot26_warn_temp');
+          var savedL = localStorage.getItem('iot26_warn_lux');
+          if (savedT !== null) byId('warnTempInput').value = savedT;
+          if (savedL !== null) byId('warnLuxInput').value = savedL;
+        } catch (e) {}
+
+        byId('warnTempInput').addEventListener('change', function() {
+          try { localStorage.setItem('iot26_warn_temp', byId('warnTempInput').value); } catch (e) {}
+          loadDashboard();
+        });
+        byId('warnLuxInput').addEventListener('change', function() {
+          try { localStorage.setItem('iot26_warn_lux', byId('warnLuxInput').value); } catch (e) {}
+          loadDashboard();
+        });
+      }
+
+      /* Bind events */
+      document.querySelectorAll('#presetGroup .chip').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          applyPreset(Number(btn.getAttribute('data-mins')));
+          loadDashboard();
+        });
+      });
+
+      byId('fromInput').addEventListener('change', function() {
+        state.presetMins = -1;
+        document.querySelectorAll('#presetGroup .chip').forEach(function(b) { b.classList.remove('active'); });
+      });
+      byId('toInput').addEventListener('change', function() {
+        state.presetMins = -1;
+        document.querySelectorAll('#presetGroup .chip').forEach(function(b) { b.classList.remove('active'); });
+      });
+
+      byId('refreshBtn').addEventListener('click', loadDashboard);
+      byId('queryBtn').addEventListener('click', loadDashboard);
+      byId('deviceSelect').addEventListener('change', loadDashboard);
+      byId('anomalyOnly').addEventListener('change', loadDashboard);
+      byId('limitSelect').addEventListener('change', loadDashboard);
+      byId('autoRefreshSelect').addEventListener('change', scheduleAutoRefresh);
+      byId('csvBtn').addEventListener('click', handleExportCsv);
+
+      initThresholdStorage();
+      applyPreset(60);
+      loadDashboard();
+      scheduleAutoRefresh();
+    })();
+  </script>
+</body>
+</html>

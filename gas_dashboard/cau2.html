@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Câu 2 — Ba cảm biến và định vị BLE</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b1220; --card:#121c2f; --line:#2b3c56; --text:#e6edf7; --muted:#a3b4cf; --cyan:#38bdf8; --green:#34d399; --amber:#fbbf24; --red:#fb7185; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Segoe UI",system-ui,sans-serif; }
+    main { max-width:1240px; margin:auto; padding:24px; }
+    header,.toolbar,.heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+    header { padding-bottom:20px; border-bottom:1px solid var(--line); }
+    h1 { font-size:clamp(1.3rem,3vw,1.9rem); margin:0 0 6px; }
+    h2 { font-size:1.05rem; margin:0; }
+    p { margin:8px 0; }
+    a { color:var(--cyan); }
+    .muted,small { color:var(--muted); }
+    .toolbar { margin:20px 0; justify-content:flex-start; }
+    button,input,select { font:inherit; color:var(--text); border:1px solid var(--line); background:#192941; border-radius:8px; padding:8px 12px; }
+    input { max-width:100%; width:210px; }
+    button { cursor:pointer; }
+    button:disabled { opacity:.6; cursor:wait; }
+    .primary { background:#036c9d; }
+    .panel,.sensor { border:1px solid var(--line); border-radius:14px; background:var(--card); padding:20px; }
+    .sensors { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:20px 0; }
+    .layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(265px,1fr); gap:16px; align-items:start; }
+    .value { font-size:2rem; font-weight:700; margin:12px 0 2px; }
+    .badge { display:inline-block; border:1px solid var(--line); border-radius:20px; padding:3px 10px; font-size:.8rem; color:var(--muted); }
+    .ONLINE { color:var(--green); } .DELAY,.UNKNOWN { color:var(--amber); } .OFFLINE { color:var(--red); }
+    .banner { padding:12px 16px; border:1px solid var(--line); border-radius:10px; color:var(--amber); white-space:pre-line; }
+    .banner:empty { display:none; }
+    svg { display:block; width:100%; height:auto; margin-top:12px; }
+    svg text { font:14px "Segoe UI",sans-serif; fill:var(--muted); }
+    .location { font-size:1.7rem; font-weight:700; color:var(--cyan); }
+    table { width:100%; border-collapse:collapse; margin:16px 0; }
+    th,td { text-align:left; padding:8px 5px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:400; }
+    .details { margin-top:20px; }
+    summary { cursor:pointer; color:var(--cyan); }
+    .history { font-size:.8rem; color:var(--muted); overflow-wrap:anywhere; }
+    [hidden] { display:none !important; }
+    @media(max-width:900px) { .layout { grid-template-columns:1fr; } }
+    @media(max-width:650px) { main { padding:14px; } .sensors { grid-template-columns:1fr; } .panel,.sensor { padding:16px; } .toolbar { align-items:stretch; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Câu 2 — Ba cảm biến & định vị BLE</h1><div class="muted">Supabase Cloud → Google Apps Script · <span id="layoutName">Đang nhận bản đồ</span></div></div>
+    <a href="<?= ScriptApp.getService().getUrl() ?>" target="_top">Về dashboard Câu 1</a>
+  </header>
+  <div class="toolbar">
+    <label for="scannerId">Bộ quét</label><input id="scannerId" maxlength="80" placeholder="Tự chọn bản ghi mới nhất" autocomplete="off">
+    <button id="applyScanner" type="button">Áp dụng</button>
+    <select id="refreshPeriod" aria-label="Chu kỳ cập nhật Cloud"><option value="5000">Tự cập nhật: 5 giây</option><option value="10000">10 giây</option><option value="0">Tắt tự cập nhật</option></select>
+    <button id="refresh" type="button" class="primary">Làm mới</button>
+    <span id="cloudState" class="badge" role="status">Đang đọc Cloud…</span>
+  </div>
+  <div id="errors" class="banner" role="alert"></div>
+  <section class="sensors" aria-label="Ba cảm biến">
+    <article class="sensor"><div class="heading"><h2>I26_01 · BH1750</h2><span id="state1" class="badge">CHƯA CÓ DỮ LIỆU</span></div><div id="value1" class="value">— lx</div><div id="extra1" class="muted">Cường độ ánh sáng · I²C</div><div id="time1" class="history">Chưa có bản ghi Cloud</div></article>
+    <article class="sensor"><div class="heading"><h2>I26_02 · MAX31855K</h2><span id="state2" class="badge">CHƯA CÓ DỮ LIỆU</span></div><div id="value2" class="value">— °C</div><div id="extra2" class="muted">Nhiệt độ đầu dò Type-K · SPI</div><div id="time2" class="history">Chưa có bản ghi Cloud</div></article>
+    <article class="sensor"><div class="heading"><h2>I26_03 · LM393</h2><span id="state3" class="badge">CHƯA CÓ DỮ LIỆU</span></div><div id="value3" class="value">— %</div><div id="extra3" class="muted">Độ ẩm đất tương đối · ADC / GPIO</div><div id="time3" class="history">Chưa có bản ghi Cloud</div></article>
+  </section>
+  <div class="layout">
+    <section class="panel">
+      <div class="heading"><h2>Vị trí ước lượng của bộ quét</h2><label><input id="showReferences" type="checkbox" checked style="width:auto"> Điểm tham chiếu</label></div>
+      <svg id="floorMap" viewBox="0 0 880 400" role="img" aria-labelledby="mapTitle mapDescription">
+        <title id="mapTitle">Bản đồ bàn 3 × 1 mét</title><desc id="mapDescription">Kit 1 ở (0;0), Kit 2 ở (3;0), Kit 3 ở (0;1). Chấm xanh là vị trí ước lượng của bộ quét khi có đủ RSSI mới.</desc>
+        <g id="deskLayer"><rect x="70" y="90" width="720" height="240" rx="3" fill="#0c1627" stroke="#66809e"/>
+        <line x1="430" y1="90" x2="430" y2="330" stroke="#43516d" stroke-dasharray="5 5"/>
+        <text x="220" y="115">Nửa trái bàn</text><text x="580" y="115">Nửa phải bàn</text>
+        <g id="referenceGroup">
+          <rect x="190" y="150" width="480" height="120" fill="#38bdf8" fill-opacity=".05" stroke="#3d677e" stroke-dasharray="5 5"/>
+          <g fill="#7894b6"><circle cx="190" cy="270" r="4"/><circle cx="670" cy="270" r="4"/><circle cx="190" cy="150" r="4"/><circle cx="670" cy="150" r="4"/></g>
+          <text x="200" y="290">P1</text><text x="680" y="290">P2</text><text x="200" y="145">P3</text><text x="680" y="145">P4</text>
+        </g>
+        <g fill="#a78bfa" stroke="#e6edf7" stroke-width="2"><circle cx="70" cy="330" r="8"/><circle cx="790" cy="330" r="8"/><circle cx="70" cy="90" r="8"/></g>
+        <text x="70" y="360">Kit 1 · (0;0)</text><text x="790" y="360" text-anchor="end">Kit 2 · (3;0)</text><text x="70" y="65">Kit 3 · (0;1)</text>
+        <text x="430" y="390" text-anchor="middle">Bàn 3 × 1 m</text></g>
+        <g id="roomLayer" hidden>
+          <rect x="70" y="70" width="480" height="480" fill="#0c1627" stroke="#66809e"/>
+          <path d="M190 70V550 M310 70V550 M430 70V550 M70 190H550 M70 310H550 M70 430H550" stroke="#43516d" stroke-dasharray="5 5"/>
+          <g fill="#a78bfa"><circle cx="70" cy="550" r="8"/><circle cx="550" cy="550" r="8"/><circle cx="70" cy="70" r="8"/></g>
+          <text x="70" y="48">Kit 3 (0, 4)</text><text x="70" y="580">Kit 1 (0, 0)</text><text x="550" y="580" text-anchor="end">Kit 2 (4, 0)</text>
+          <text x="310" y="610" text-anchor="middle">Mỗi ô 1 × 1 m</text>
+        </g>
+        <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#ffc855"/></marker></defs>
+        <line id="nearestArrow" hidden stroke="#ffc855" stroke-width="4" marker-end="url(#tip)"/>
+        <g id="positionMarker" hidden><circle r="18" fill="#38bdf8" fill-opacity=".2"/><circle r="7" fill="#38bdf8" stroke="#e6edf7" stroke-width="2"/></g>
+        
+      </svg>
+      <p id="positionReason" class="muted" role="status">Đang chờ dữ liệu RSSI từ Cloud.</p>
+      <small>Vị trí thuộc điện thoại/bộ quét, ba kit là các mốc cố định. Chấm định vị sẽ ẩn khi RSSI quá 15 giây hoặc thiếu mẫu của một kit.</small>
+    </section>
+    <section class="panel">
+      <h2>Tọa độ & RSSI</h2>
+      <div id="coordinates" class="location">Chưa xác định</div><div id="zone" class="muted">—</div>
+      <p id="nearestKit" style="color:#ffc855;font-weight:600"></p>
+      <div id="baselines" class="history"></div>
+      <p id="scannerName" class="history">Chưa có bộ quét gửi dữ liệu</p>
+      <table><thead><tr><th>Kit</th><th>RSSI (dBm)</th><th>Số mẫu</th></tr></thead><tbody>
+        <tr><td>I26_01</td><td id="rssi1">—</td><td id="samples1">—</td></tr>
+        <tr><td>I26_02</td><td id="rssi2">—</td><td id="samples2">—</td></tr>
+        <tr><td>I26_03</td><td id="rssi3">—</td><td id="samples3">—</td></tr>
+      </tbody></table>
+      <div id="frameTime" class="history">Chưa có khung RSSI</div>
+      <p id="positionMethod" class="muted">Chờ tọa độ từ điện thoại</p>
+      <small id="mapHelp">Bốn điểm P1–P4 là dữ liệu tham chiếu đã đo. Tọa độ hiện được nội suy trong vùng x=0,5–2,5 m; y=0,25–0,75 m. Chưa có kiểm chứng sai số cho toàn bàn.</small>
+    </section>
+  </div>
+  <details class="panel details">
+    <summary>Hiểu dữ liệu đang hiển thị</summary>
+    <p>App Android quét ba kit, tính tọa độ theo bản đồ đã chọn rồi gửi qua GAS để lưu Supabase. Bản 1.1 dùng trọng số của cả bốn điểm và làm mượt tọa độ mỗi 5 giây; vị trí có độ trễ khi di chuyển. Trang này hiển thị tọa độ do Android tính. Dữ liệu cảm biến có thể đến từ Android hoặc PC Monitor; trình duyệt GAS không tự quét Bluetooth.</p>
+    <p>RSSI mỗi kit là trung vị trong cùng cửa sổ đo của cùng một bộ quét (5 giây, mở rộng tới 10 giây khi mẫu thưa), tối thiểu 3 mẫu/kit. Bỏ trống ô bộ quét để xem khung mới nhất; nhập mã để theo dõi riêng một điện thoại.</p>
+    <p>LM393 hiển thị độ ẩm tương đối: đất khô raw=3102, đất ướt raw=2250, chặn trong 0–100%. Mốc 2250 là giá trị khởi đầu từ khoảng đo 2100–2400, cần kiểm tra lại khi thay đất/đầu dò. DO là mức điện thô, chưa gán nhãn ướt/khô.</p>
+    <p>ONLINE ≤15 giây; DELAY ≤60 giây; OFFLINE >60 giây, tính theo thời gian đo. Giá trị cảm biến cũ vẫn được giữ để tham khảo, kèm thời gian bản ghi. Nhiệt độ môi trường CJ thuộc MAX31855K; cảm biến thứ ba là LM393.</p>
+  </details>
+</main>
+<script>
+(function() {
+  'use strict';
+  var payload = null, receivedAt = 0, busy = false, timer = null, scanner = '';
+  var $ = function(id) { return document.getElementById(id); };
+  var finite = function(n) { return typeof n === 'number' && isFinite(n); };
+  function text(id, value) { $(id).textContent = value; }
+  function number(n, digits) { return finite(n) ? n.toLocaleString('vi-VN', { minimumFractionDigits:digits, maximumFractionDigits:digits }) : '—'; }
+  function time(iso) {
+    var date = new Date(iso);
+    return iso && isFinite(date.getTime()) ? date.toLocaleString('vi-VN', { timeZone:'Asia/Ho_Chi_Minh' }) : 'Không rõ thời gian';
+  }
+  function hidePosition(reason) {
+    $('positionMarker').setAttribute('hidden', '');
+    $('nearestArrow').setAttribute('hidden','');
+    text('nearestKit','');
+    text('coordinates', 'Chưa xác định'); text('zone', '—'); text('positionReason', reason);
+  }
+  function render() {
+    if (!payload) return;
+    var elapsed = Math.max(0, (Date.now() - receivedAt) / 1000);
+    [1, 2, 3].forEach(function(nodeId) {
+      var n = (payload.nodes || []).filter(function(item) { return item.node_id === nodeId; })[0] || { node_id:nodeId, state:'NO_DATA' };
+      var id = n.node_id, age = finite(n.age_sec) ? n.age_sec + elapsed : null;
+      var state = n.state === 'NO_DATA' ? 'NO_DATA' : age === null ? 'UNKNOWN' : age <= 15 ? 'ONLINE' : age <= 60 ? 'DELAY' : 'OFFLINE';
+      $('state' + id).className = 'badge ' + state;
+      text('state' + id, state === 'NO_DATA' ? 'CHƯA CÓ DỮ LIỆU' : state + (n.sensor_ok ? '' : ' · Lỗi cảm biến'));
+      if (id === 1) { text('value1', number(n.value, 0) + ' lx'); }
+      if (id === 2) { text('value2', number(n.value, 2) + ' °C'); text('extra2', 'Môi trường CJ: ' + number(n.aux, 2) + ' °C'); }
+      if (id === 3) {
+        text('value3', number(n.moisture_relative_pct, 1) + ' %');
+        text('extra3', 'ADC: ' + number(n.value, 0) + '/4095 · ' + number(n.aux, 0) + ' mV · DO: ' + (n.soil_do === 0 || n.soil_do === 1 ? n.soil_do : '—'));
+      }
+      text('time' + id, n.recorded_at ? time(n.recorded_at) + ' · ' + (age === null ? 'Kiểm tra đồng hồ' : Math.floor(age) + ' giây trước') + ' · #' + n.seq : 'Chưa có bản ghi Cloud');
+    });
+    var anchors = payload.map && payload.map.anchors || [];
+    var room=payload.map && payload.map.width_m===4;
+    var unit=room?120:240, origin=room?550:330;
+    $('floorMap').setAttribute('viewBox',room?'0 0 620 630':'0 0 880 400');
+    $('deskLayer').style.display=room?'none':'';
+    if(room) $('roomLayer').removeAttribute('hidden'); else $('roomLayer').setAttribute('hidden','');
+    $('showReferences').disabled=!!room;
+    text('layoutName',room?'Phòng 4 × 4 m':'Bàn 3 × 1 m');
+    text('mapTitle',room?'Phòng 4 × 4 m':'Bàn 3 × 1 m');
+    text('mapDescription',room?'Kit 1 dưới trái, Kit 2 dưới phải, Kit 3 trên trái.':'Bàn với bốn điểm tham chiếu.');
+    text('mapHelp',room?'Khoảng cách theo vị trí ước lượng trên mặt bằng. Hiệu chuẩn từng kit ở 1 m trong ứng dụng.':'Nội suy P1–P4 trong vùng x=0,5–2,5 m và y=0,25–0,75 m.');
+    if (anchors.length===3) {
+      var pairs = [[0,1],[0,2],[1,2]].map(function(pair) {
+        var a=anchors[pair[0]], b=anchors[pair[1]];
+        return a.node_id+'–'+b.node_id+' '+number(Math.hypot(a.x_m-b.x_m,a.y_m-b.y_m),2);
+      });
+      text('baselines','Khoảng cách giữa các kit (m) · '+pairs.join(' · '));
+    } else text('baselines','');
+    var f = payload.frame, p = payload.position || {};
+    text('positionMethod', f && f.source === 'android' ? 'Vị trí do Android tính · ' + (f.position_method || 'Chưa rõ phương pháp') : f ? 'Mẫu RSSI cũ · GAS tính WKNN' : 'Chờ tọa độ từ điện thoại');
+    text('scannerName', f ? 'Bộ quét: ' + f.scanner_id : 'Chưa có bộ quét gửi dữ liệu');
+    text('frameTime', f ? 'Kết thúc cửa sổ: ' + time(f.recorded_at) + ' · ' + number(f.window_ms / 1000, 1) + ' giây' : 'Chưa có khung RSSI');
+    for (var i = 1; i <= 3; i++) {
+      text('rssi' + i, f ? number(f['rssi_' + i + '_dbm'], 1) : '—');
+      text('samples' + i, f ? number(f['samples_' + i], 0) : '—');
+    }
+    if (!p.available) { hidePosition(p.reason || 'Chưa có dữ liệu định vị.'); return; }
+    if (!finite(p.age_sec) || p.age_sec + elapsed > 15) { hidePosition('RSSI đã quá 15 giây; đang chờ mẫu mới từ bộ quét.'); return; }
+    if (!finite(p.x_m) || !finite(p.y_m) || p.x_m < 0 || p.x_m > (room?4:3) || p.y_m < 0 || p.y_m > (room?4:1)) { hidePosition('Tọa độ Cloud không hợp lệ.'); return; }
+    $('positionMarker').setAttribute('transform', 'translate(' + (70 + unit * p.x_m) + ',' + (origin - unit * p.y_m) + ')');
+    $('positionMarker').removeAttribute('hidden');
+    var arrow=$('nearestArrow');
+    arrow.setAttribute('hidden','');
+    text('nearestKit','');
+    if (anchors.length===3) {
+      var closest=anchors.map(function(a) {
+        var dx=a.x_m-p.x_m, dy=a.y_m-p.y_m;
+        return {id:a.node_id, dx:dx, dy:dy, d:Math.hypot(dx,dy)};
+      }).sort(function(a,b){return a.d-b.d || a.id-b.id;})[0];
+      text('nearestKit','Gần nhất → Kit '+closest.id+' · ≈ '+number(closest.d,2)+' m trên bản đồ');
+      if (closest.d>.08) {
+        var x=70+unit*p.x_m, y=origin-unit*p.y_m, scale=unit-13/closest.d;
+        arrow.setAttribute('x1',x);arrow.setAttribute('y1',y);
+        arrow.setAttribute('x2',x+scale*closest.dx);arrow.setAttribute('y2',y-scale*closest.dy);
+        arrow.removeAttribute('hidden');
+      }
+    }
+    text('coordinates', '(' + number(p.x_m, 2) + '; ' + number(p.y_m, 2) + ') m');
+    text('zone', p.zone); text('positionReason', 'Có đủ RSSI của ba kit · ' + Math.floor(p.age_sec + elapsed) + ' giây trước');
+  }
+  function fail(message) {
+    busy = false; $('refresh').disabled = false; text('cloudState', 'Lỗi đọc Cloud');
+    text('errors', message);
+    if (payload) payload.position = { available:false, reason:'Mất kết nối Cloud; đang chờ cập nhật.' };
+    hidePosition('Mất kết nối Cloud; đang chờ cập nhật.');
+  }
+  function load() {
+    if (busy) return;
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      fail('Hãy mở trang qua Web App GAS /exec?view=cau2. File HTML trên máy không kết nối được google.script.run.'); return;
+    }
+    busy = true; $('refresh').disabled = true;
+    var requestStartedAt = Date.now();
+    google.script.run.withSuccessHandler(function(res) {
+      busy = false; $('refresh').disabled = false;
+      if (!res || !Array.isArray(res.nodes)) { fail('Phản hồi GAS không hợp lệ.'); return; }
+      // Include the RPC round trip conservatively; a slow Cloud response is not new data.
+      payload = res; receivedAt = requestStartedAt;
+      text('cloudState', res.ok ? 'Đã đọc Cloud' : 'Cần kiểm tra Cloud');
+      text('errors', (res.errors || []).join('\n'));
+      render();
+    }).withFailureHandler(function(err) { fail(err && err.message ? err.message : String(err)); }).getCau2DashboardData({ scanner_id:scanner });
+  }
+  function schedule() {
+    if (timer) clearInterval(timer);
+    var period = Number($('refreshPeriod').value);
+    if (period > 0) timer = setInterval(load, period);
+  }
+  $('refresh').addEventListener('click', load);
+  $('applyScanner').addEventListener('click', function() {
+    if (busy) return;
+    scanner = $('scannerId').value.trim(); payload = null;
+    hidePosition('Đang đọc dữ liệu của bộ quét đã chọn.'); load();
+  });
+  $('refreshPeriod').addEventListener('change', schedule);
+  $('showReferences').addEventListener('change', function() { $('referenceGroup').style.display = this.checked ? '' : 'none'; });
+  setInterval(render, 1000); schedule(); load();
+})();
+</script>
+</body>
+</html>

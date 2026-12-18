@@ -1,0 +1,139 @@
+{
+  "preprocessing": "0 <= scan time < 60 seconds; exact duplicates of (device,time,RSSI) removed; use only named I26_01/02/03",
+  "total_csv_rows": 88095,
+  "target_counts": {
+    "P1": {
+      "raw_target_rows_0_60": 602,
+      "dedup_target_rows_0_60": 602
+    },
+    "P2": {
+      "raw_target_rows_0_60": 584,
+      "dedup_target_rows_0_60": 584
+    },
+    "P3": {
+      "raw_target_rows_0_60": 612,
+      "dedup_target_rows_0_60": 612
+    },
+    "P4": {
+      "raw_target_rows_0_60": 1737,
+      "dedup_target_rows_0_60": 1060
+    },
+    "P0": {
+      "raw_target_rows_0_60": 1764,
+      "dedup_target_rows_0_60": 1023
+    }
+  },
+  "malformed": [],
+  "coordinates_m": {
+    "P1": [
+      0.5,
+      0.25
+    ],
+    "P2": [
+      2.5,
+      0.25
+    ],
+    "P3": [
+      0.5,
+      0.75
+    ],
+    "P4": [
+      2.5,
+      0.75
+    ],
+    "P0": [
+      1.5,
+      0.5
+    ]
+  },
+  "fingerprint_reference_median_dbm": {
+    "P1": [
+      -52.0,
+      -65.0,
+      -45.0
+    ],
+    "P2": [
+      -60.5,
+      -43.0,
+      -67.0
+    ],
+    "P3": [
+      -35.0,
+      -61.0,
+      -51.0
+    ],
+    "P4": [
+      -66.0,
+      -43.0,
+      -73.0
+    ]
+  },
+  "center_median_dbm": [
+    -56.0,
+    -64.0,
+    -62.0
+  ],
+  "methods_center_held_out": {
+    "Old distance model": {
+      "aggregate_xy": [
+        2.149110287266572,
+        0.11296621697336136
+      ],
+      "aggregate_error_m": 0.7557375961530584,
+      "median_5s_error_m": 0.6044067742597403,
+      "p90_5s_error_m": 1.0415653891839525,
+      "max_5s_error_m": 1.111427672334733
+    },
+    "Multi-point distance fit": {
+      "aggregate_xy": [
+        1.3633338258532042,
+        0.9999999999999999
+      ],
+      "aggregate_error_m": 0.5183412419978968,
+      "median_5s_error_m": 0.5360429651799912,
+      "p90_5s_error_m": 0.6153479608330248,
+      "max_5s_error_m": 0.8102128756370316
+    },
+    "Fingerprint WKNN k=3": {
+      "aggregate_xy": [
+        1.1282620489652422,
+        0.3949414454492842
+      ],
+      "aggregate_error_m": 0.38629833564721155,
+      "median_5s_error_m": 0.4280507462019957,
+      "p90_5s_error_m": 0.5350687450082366,
+      "max_5s_error_m": 0.6493228270332374
+    }
+  },
+  "temporal_split_note": "first 30 s reference, last 30 s validation, same sessions; not independent session accuracy",
+  "temporal_confusion_P1_P2_P3_P4": [
+    [
+      6,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      3,
+      0,
+      3
+    ],
+    [
+      0,
+      0,
+      6,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      6
+    ]
+  ],
+  "temporal_correct": 21,
+  "temporal_total": 24,
+  "left_right_temporal_correct": 24,
+  "spatial_accuracy_limit": "Only the center file is a held-out location/session for reference templates; no general room-level or session-level accuracy claim."
+}
